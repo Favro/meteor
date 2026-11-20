@@ -8,7 +8,7 @@ Package.describe({
 });
 
 Npm.depends({
-  mongodb: "6.16.0"
+  mongodb: "6.22.0"
 });
 
 Package.onUse(function (api) {
