@@ -7,6 +7,7 @@ Package.describe({
 Npm.depends({
   "permessage-deflate": `file://${sourceRoot}/../../npm-packages/permessage-deflate-node`,
   sockjs: "0.3.24",
+  "websocket-driver": "0.8.3",
   "lodash.once": "4.1.1",
   "lodash.isempty": "4.4.0",
   "lodash.isstring": "4.0.1",

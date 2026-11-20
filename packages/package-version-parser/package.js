@@ -4,7 +4,7 @@ Package.describe({
 });
 
 Npm.depends({
-  semver: "7.5.4"
+  semver: "7.8.6"
 });
 
 Package.onUse(function (api) {
