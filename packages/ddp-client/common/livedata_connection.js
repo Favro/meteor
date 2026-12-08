@@ -1404,15 +1404,6 @@ export class Connection {
   _sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks) {
     const self = this;
 
-    if (!self.shouldRetryMethods) {
-      self.shouldRetryMethods = true;
-      // Run the callback on all remaining method calls with the error as the parameter
-      while (oldOutstandingMethodBlocks.length) {
-        const methods = oldOutstandingMethodBlocks.pop().methods;
-        methods.forEach(m => m.receiveResult(self.lastDisconnectError));
-      }
-    }
-
     if (isEmpty(oldOutstandingMethodBlocks)) return;
 
     // We have at least one block worth of old outstanding methods to try
@@ -1459,6 +1450,23 @@ export class Connection {
       callback(self, oldOutstandingMethodNames, self.lastDisconnectError);
       return true;
     });
+
+    // A failed method must have its result before the 'connected' message is
+    // processed, which then calls its callback at quiescence, as for noRetry
+    // methods. The client's stub queue can run
+    // _sendOutstandingMethodBlocksMessages after that, so only resends go there.
+    if (!self.shouldRetryMethods) {
+      self.shouldRetryMethods = true;
+      // Run the callback on all remaining method calls with the error as the parameter
+      while (oldOutstandingMethodBlocks.length) {
+        const methods = oldOutstandingMethodBlocks.pop().methods;
+        methods.forEach(m => {
+          // Data made visible in the previous session isn't this session's.
+          m._dataVisible = false;
+          m.receiveResult(self.lastDisconnectError);
+        });
+      }
+    }
 
     self._sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks);
   }
