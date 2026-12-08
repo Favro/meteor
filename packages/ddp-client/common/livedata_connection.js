@@ -1401,15 +1401,14 @@ export class Connection {
     });
   }
 
-  _sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks) {
+  _sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks, failWithError) {
     const self = this;
 
-    if (!self.shouldRetryMethods) {
-      self.shouldRetryMethods = true;
+    if (failWithError) {
       // Run the callback on all remaining method calls with the error as the parameter
       while (oldOutstandingMethodBlocks.length) {
         const methods = oldOutstandingMethodBlocks.pop().methods;
-        methods.forEach(m => m.receiveResult(self.lastDisconnectError));
+        methods.forEach(m => m.receiveResult(failWithError));
       }
     }
 
@@ -1454,13 +1453,23 @@ export class Connection {
 
     self.onReconnect && self.onReconnect();
 
+    // The client's stub queue can run _sendOutstandingMethodBlocksMessages,
+    // which fails or resends these, after another disconnect and after the
+    // 'connected' message has been processed, so decide which it is now and
+    // tell the handler of that message.
+    const failWithError = self.shouldRetryMethods ? null : self.lastDisconnectError;
+    self.shouldRetryMethods = true;
+    oldOutstandingMethodBlocks.forEach(({ methods }) => methods.forEach(m => {
+      m.failingOnReconnect = !!failWithError;
+    }));
+
     const oldOutstandingMethodNames = oldOutstandingMethodBlocks.flatMap(({ methods }) => methods).map(({ _message }) => _message.method);
     DDP._reconnectHook.each((callback) => {
       callback(self, oldOutstandingMethodNames, self.lastDisconnectError);
       return true;
     });
 
-    self._sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks);
+    self._sendOutstandingMethodBlocksMessages(oldOutstandingMethodBlocks, failWithError);
   }
 
   // We can accept a hot code push if there are no methods in flight.

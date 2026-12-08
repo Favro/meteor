@@ -103,6 +103,15 @@ export class MessageProcessors {
           // from onReconnect, and we don't want to see flicker by seeing a
           // logged-out state.)
           self._methodsBlockingQuiescence[invoker.methodId] = true;
+        } else if (invoker.failingOnReconnect) {
+          // This method is about to fail without being resent, so it gets no
+          // data from the server either. Call its callback at quiescence like
+          // the ones above, or once it has failed if that comes later, and not
+          // on data that was visible in an earlier session.
+          invoker._dataVisible = false;
+          self._afterUpdateCallbacks.push(
+            (...args) => invoker.dataVisible(...args)
+          );
         }
       });
     }
