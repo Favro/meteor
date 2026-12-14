@@ -94,6 +94,12 @@ export const loadAsyncStubHelpers = () => {
     const stubPromise = new Promise((r) => (stubPromiseResolver = r));
     const serverPromise = new Promise((r) => (serverPromiseResolver = r));
 
+    // Counted until the call has registered its method invoker, so that code
+    // waiting for this connection's methods also sees a call still queued here.
+    // An executeImmediately call registers its invoker within the calling task,
+    // so it needs no count.
+    this._pendingAsyncStubs = (this._pendingAsyncStubs || 0) + 1;
+
     return queueFunction(
       (resolve, reject) => {
         let finished = false;
@@ -107,6 +113,7 @@ export const loadAsyncStubHelpers = () => {
             .catch(() => {}) // silent uncaught promise
             .finally(() => {
               finished = true;
+              this._pendingAsyncStubs -= 1;
             });
 
           applyAsyncPromise

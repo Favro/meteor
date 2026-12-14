@@ -104,6 +104,27 @@ Tinytest.addAsync("applyAsync - callAsync twice", async function (test) {
   test.equal(results, ["async-server-result", "async-server-result"]);
 });
 
+Tinytest.addAsync(
+  "applyAsync - pending async stubs are counted until their invokers register",
+  async function (test) {
+    const connection = Meteor.connection;
+    const isInvokerRegistered = () =>
+      Object.values(connection._methodInvokers).some(
+        (invoker) => invoker._message.method === "async-stub"
+      );
+
+    const promise = connection.callAsync("async-stub");
+    test.equal(connection._pendingAsyncStubs, 1);
+    test.isFalse(isInvokerRegistered());
+
+    await promise.stubPromise;
+    test.isTrue(isInvokerRegistered());
+
+    await promise;
+    test.equal(connection._pendingAsyncStubs, 0);
+  }
+);
+
 // Broken in Meteor 2.13: https://github.com/meteor/meteor/issues/12889#issue-1998128607
 Tinytest.addAsync(
   "applyAsync - callAsync from async stub",
