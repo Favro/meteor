@@ -94,6 +94,10 @@ export const loadAsyncStubHelpers = () => {
     const stubPromise = new Promise((r) => (stubPromiseResolver = r));
     const serverPromise = new Promise((r) => (serverPromiseResolver = r));
 
+    // Counted until the call has registered its method invoker, so that code
+    // waiting for this connection's methods also sees a call still queued here.
+    this._queuedMethodCalls = (this._queuedMethodCalls || 0) + 1;
+
     return queueFunction(
       (resolve, reject) => {
         let finished = false;
@@ -107,6 +111,7 @@ export const loadAsyncStubHelpers = () => {
             .catch(() => {}) // silent uncaught promise
             .finally(() => {
               finished = true;
+              this._queuedMethodCalls -= 1;
             });
 
           applyAsyncPromise
